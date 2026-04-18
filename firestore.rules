@@ -1,0 +1,82 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Helper Functions ---
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    // Safely check for roles
+    function isAdmin() {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSignedIn() && get(userPath).data.role == 'admin';
+    }
+    
+    function isStaff() {
+      let userPath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSignedIn() && 
+             get(userPath).data.get('role', 'user') in ['staff', 'doctor', 'admin'];
+    }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    
+    // --- Validation Blueprints ---
+    function isValidUser(data) {
+      return data.userId == request.auth.uid 
+             && data.role in ['admin', 'doctor', 'staff', 'user']
+             && data.name is string && data.name.size() >= 0;
+    }
+
+    function isValidBooking(data) {
+      return data.userId == request.auth.uid
+             && data.resourceId is string
+             && data.startTime is number
+             && data.status in ['active', 'cancelled', 'waitlisted', 'overridden', 'completed'];
+    }
+
+    // --- Collection Rules ---
+
+    // Health check path
+    match /system/health {
+      allow read: if isSignedIn();
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isSignedIn(); 
+      allow create: if isOwner(userId) && isValidUser(incoming());
+      allow update: if isOwner(userId) || isAdmin();
+    }
+
+    match /resources/{resourceId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn(); // Allow seeding
+      allow update, delete: if isAdmin();
+    }
+
+    match /bookings/{bookingId} {
+      allow list: if isSignedIn();
+      allow get: if isSignedIn();
+      allow create: if isSignedIn() && isValidBooking(incoming());
+      allow update: if isSignedIn() && (
+        // Owner can cancel
+        (isOwner(existing().userId) && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && incoming().status == 'cancelled') ||
+        // Staff/Admin can override or manage
+        (isStaff() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+      );
+      allow delete: if isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow list: if isOwner(resource.data.userId);
+      allow create: if isSignedIn(); // For system triggers or logic
+      allow update: if isOwner(existing().userId) && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if isOwner(existing().userId);
+    }
+  }
+}

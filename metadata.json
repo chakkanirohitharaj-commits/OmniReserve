@@ -1,0 +1,6 @@
+{
+  "name": "OmniReserve: AI-Driven Smart Allocation System",
+  "description": "A production-grade resource allocation and booking system featuring a priority-based intelligence layer, real-time emergency overrides, and dynamic conflict resolution for high-impact environments like hospitals and research labs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["AI Allocation Engine", "Real-Time responsiveness", "Emergency Overrides"]
+}

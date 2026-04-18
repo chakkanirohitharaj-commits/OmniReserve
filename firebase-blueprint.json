@@ -1,0 +1,77 @@
+{
+  "entities": {
+    "User": {
+      "title": "User Profile",
+      "description": "Extended user data including priority roles and usage stats.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["admin", "doctor", "staff", "user"] },
+        "displacementCount": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role"]
+    },
+    "Resource": {
+      "title": "Allocatable Resource",
+      "description": "Items or spaces that can be booked (e.g., Hospital Bed, Lab Room).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "type": "string" },
+        "capacity": { "type": "integer" },
+        "status": { "type": "string", "enum": ["available", "maintenance", "occupied"] },
+        "usageStats": { "type": "object" }
+      },
+      "required": ["name", "type"]
+    },
+    "Booking": {
+      "title": "Resource Booking",
+      "description": "A reservation record for a resource.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "resourceId": { "type": "string" },
+        "startTime": { "type": "string", "format": "date-time" },
+        "endTime": { "type": "string", "format": "date-time" },
+        "priorityScore": { "type": "number" },
+        "urgencyLevel": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "cancelled", "waitlisted", "overridden"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "resourceId", "startTime", "endTime"]
+    },
+    "Notification": {
+      "title": "User Notification",
+      "description": "Alerts for booking changes and overrides.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "message": { "type": "string" },
+        "type": { "type": "string" },
+        "read": { "type": "boolean" },
+        "timestamp": { "type": "string", "format": "date-time" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/resources/{resourceId}": {
+      "schema": "Resource",
+      "description": "Available resources"
+    },
+    "/bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "Booking records"
+    },
+    "/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User notifications"
+    }
+  }
+}
